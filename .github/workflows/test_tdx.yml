@@ -1,6 +1,8 @@
 name: Test TDX Connectivity
 
-on:
+'on':
+  push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -9,14 +11,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: "1. Check TCP connectivity to TDX servers"
+      - name: Check TCP connectivity to TDX servers
         shell: bash
         run: |
           echo "=== Environment ==="
           echo "OS: $RUNNER_OS"
           echo "Arch: $(uname -m)"
           echo "Date: $(date)"
-
           echo ""
           echo "=== TCP test to TDX servers (port 7709) ==="
           for host in 139.9.52.158 58.67.221.146 117.34.114.14 60.12.136.250 180.153.18.170; do
@@ -27,28 +28,25 @@ jobs:
               echo "BLOCKED"
             fi
           done
-
           echo ""
           echo "=== HTTP test ==="
           curl -s -o /dev/null -w "pypi.org: %{http_code}\n" --connect-timeout 5 https://pypi.org
           curl -s -o /dev/null -w "github.com: %{http_code}\n" --connect-timeout 5 https://github.com
-
           echo ""
           echo "=== Egress proxy env ==="
           env | grep -i proxy || echo "(no proxy env vars set)"
 
-      - name: "2. Install pytdxdata"
+      - name: Install pytdxdata
         shell: bash
         run: |
           python --version
           pip install pytdxdata pyarrow --index-url https://pypi.org/simple/ --quiet
 
-      - name: "3. pytdxdata smoke test"
+      - name: pytdxdata smoke test
         shell: python
         run: |
           import asyncio, time, sys
           import pytdxdata
-
           print("pytdxdata import OK, running connectivity test...")
 
           async def test():
@@ -62,13 +60,11 @@ jobs:
                     print(f"Daily bars returned: {len(bars)}")
                     for b in bars[:3]:
                         print(f"  {b.year}-{b.month:02d}-{b.day:02d} O={b.open:.2f} C={b.close:.2f} V={b.vol}")
-
                     ticks = await td.get_ticks("sh601398", date=20261205, count=3)
                     print(f"Tick data returned: {len(ticks) if ticks else 0}")
                     if ticks:
                         for t in ticks[:3]:
                             print(f"  tick: vol={t.vol} bs_flag={t.bs_flag}")
-
                     print("ALL TESTS PASSED")
             except Exception as e:
                 import traceback
